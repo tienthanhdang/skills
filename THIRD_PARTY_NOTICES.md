@@ -408,7 +408,7 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 ## Excel skills added in this fork
 
 - `skills/officecli`: from https://github.com/iOfficeAI/OfficeCLI (commit 0a437dd), Apache-2.0. Changed: the install section uses a bundled `scripts/setup.sh` with a pinned npm version.
-- `skills/minimax-xlsx`: from https://github.com/MiniMax-AI/skills (commit 02853d8), MIT. Changed: the template's `[Content_Types].xml` is stored as `Content_Types.xml`; `scripts/xlsx_pack.py` and `references/create.md` restore the name.
+- `skills/minimax-xlsx`: from https://github.com/MiniMax-AI/skills (commit 02853d8), MIT. Changed: the template's `[Content_Types].xml` is stored as `Content_Types.xml`; `scripts/xlsx_pack.py` and `references/create.md` restore the name. Row insertion and deletion now affect only the chosen sheet, sheet paths and missing shared strings are handled, edited files recalculate on open, and `formula_check.py` fails when a sheet cannot be read.
 - `skills/huashu-excel`: from https://github.com/alchaincyf/huashu-excel (commit 99356b4), MIT. Unchanged.
 
 Each folder contains the original license.

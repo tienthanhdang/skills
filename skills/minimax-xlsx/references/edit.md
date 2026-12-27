@@ -507,14 +507,14 @@ Inserting a row at position N shifts all rows from N downward. Every reference t
 **Do not attempt row insertion manually in large or formula-heavy files.** Use the dedicated shift script instead:
 
 ```bash
-# Insert 1 row at row 5: all rows 5 and below shift down by 1
-python3 SKILL_DIR/scripts/xlsx_shift_rows.py /tmp/xlsx_work/ insert 5 1
+# Insert 1 row at row 5 of one sheet: its rows 5 and below shift down by 1
+python3 SKILL_DIR/scripts/xlsx_shift_rows.py /tmp/xlsx_work/ insert 5 1 --sheet "Budget"
 
-# Delete 1 row at row 8: all rows 9 and above shift up by 1
-python3 SKILL_DIR/scripts/xlsx_shift_rows.py /tmp/xlsx_work/ delete 8 1
+# Delete row 8 of one sheet: the row is removed, its rows 9 and above shift up by 1
+python3 SKILL_DIR/scripts/xlsx_shift_rows.py /tmp/xlsx_work/ delete 8 1 --sheet "Budget"
 ```
 
-The script updates in one pass: `<row r="...">` attributes, `<c r="...">` cell addresses, all `<f>` formula text across every worksheet, `<mergeCell>` ranges, `<conditionalFormatting sqref="...">`, `<dataValidation sqref="...">`, `<dimension ref="...">`, table `ref` attributes in `xl/tables/`, chart series ranges in `xl/charts/`, and pivot cache source ranges in `xl/pivotCaches/`.
+Only the named sheet's rows move (`--sheet` is required when there are several). The script updates that sheet's rows, cells, merges, conditional formatting, validations, autofilter, hyperlinks and tables, plus formulas, named ranges, chart ranges and pivot sources anywhere that point at that sheet.
 
 **After running the shift script, always repack and validate:**
 ```bash
@@ -522,8 +522,11 @@ python3 SKILL_DIR/scripts/xlsx_pack.py /tmp/xlsx_work/ output.xlsx
 python3 SKILL_DIR/scripts/formula_check.py output.xlsx
 ```
 
+The row and column scripts also drop saved formula results, because they are out of date, and set the file to recalculate on open. To read results with pandas or openpyxl, run `libreoffice_recalc.py` first.
+
 **What the script does NOT update (review manually):**
-- Named ranges in `xl/workbook.xml` `<definedNames>` — check and update if they reference shifted rows.
+- Comments, and the positions of pictures, charts and other drawings.
+- Whole-row references (`5:5`) and 3-D sheet spans (`Jan:Mar!A1`).
 - Structured table references (`Table[@Column]`) inside formulas.
 - External workbook links in `xl/externalLinks/`.
 

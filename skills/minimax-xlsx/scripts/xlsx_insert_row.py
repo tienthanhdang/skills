@@ -31,36 +31,17 @@ import os
 import re
 import subprocess
 import sys
-import xml.dom.minidom
 import xml.etree.ElementTree as ET
+
+from _ooxml import add_shared_string, find_sheet, parse, write as _write_tree
 
 NS_SS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 NS_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
-ET.register_namespace('', NS_SS)
-ET.register_namespace('r', NS_REL)
-ET.register_namespace('xdr', 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing')
-ET.register_namespace('x14', 'http://schemas.microsoft.com/office/spreadsheetml/2009/9/main')
-ET.register_namespace('xr2', 'http://schemas.microsoft.com/office/spreadsheetml/2015/revision2')
-ET.register_namespace('mc', 'http://schemas.openxmlformats.org/markup-compatibility/2006')
 
 
 def _tag(local: str) -> str:
     return f"{{{NS_SS}}}{local}"
-
-
-def _write_tree(tree: ET.ElementTree, path: str) -> None:
-    tree.write(path, encoding="unicode", xml_declaration=False)
-    with open(path, "r", encoding="utf-8") as fh:
-        raw = fh.read()
-    try:
-        dom = xml.dom.minidom.parseString(raw.encode("utf-8"))
-        pretty = dom.toprettyxml(indent="  ", encoding="utf-8").decode("utf-8")
-        lines = [line for line in pretty.splitlines() if line.strip()]
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write("\n".join(lines) + "\n")
-    except Exception:
-        pass
 
 
 def col_number(s: str) -> int:
@@ -68,51 +49,6 @@ def col_number(s: str) -> int:
     for c in s.upper():
         n = n * 26 + (ord(c) - 64)
     return n
-
-
-def find_ws_path(work_dir: str, sheet_name: str | None) -> str:
-    wb_tree = ET.parse(os.path.join(work_dir, "xl", "workbook.xml"))
-    rid = None
-    for sheet in wb_tree.getroot().iter(_tag("sheet")):
-        if sheet_name is None or sheet.get("name") == sheet_name:
-            rid = sheet.get(f"{{{NS_REL}}}id")
-            break
-
-    if rid is None:
-        print(f"ERROR: Sheet not found: {sheet_name}")
-        sys.exit(1)
-
-    rels_tree = ET.parse(os.path.join(work_dir, "xl", "_rels", "workbook.xml.rels"))
-    for rel in rels_tree.getroot():
-        if rel.get("Id") == rid:
-            return os.path.join(work_dir, "xl", rel.get("Target"))
-
-    print(f"ERROR: Relationship not found: {rid}")
-    sys.exit(1)
-
-
-def add_shared_string(work_dir: str, text: str) -> int:
-    ss_path = os.path.join(work_dir, "xl", "sharedStrings.xml")
-    tree = ET.parse(ss_path)
-    root = tree.getroot()
-
-    idx = 0
-    for si in root.findall(_tag("si")):
-        t_el = si.find(_tag("t"))
-        if t_el is not None and t_el.text == text:
-            return idx
-        idx += 1
-
-    si = ET.SubElement(root, _tag("si"))
-    t = ET.SubElement(si, _tag("t"))
-    t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
-    t.text = text
-
-    root.set("count", str(int(root.get("count", "0")) + 1))
-    root.set("uniqueCount", str(int(root.get("uniqueCount", "0")) + 1))
-
-    _write_tree(tree, ss_path)
-    return idx
 
 
 def get_row_styles(ws_tree: ET.ElementTree, row_num: int) -> dict[str, int]:
@@ -161,23 +97,24 @@ def main() -> None:
     num_cells = parse_kv(args.values)
     formula_cells = parse_kv(args.formula)
 
+    sheet_name, ws_path = find_sheet(args.work_dir, args.sheet)
+
     # Step 1: Shift rows down using xlsx_shift_rows.py
     script_dir = os.path.dirname(os.path.abspath(__file__))
     shift_script = os.path.join(script_dir, "xlsx_shift_rows.py")
 
     print(f"Step 1: Shifting rows >= {at} down by 1...")
     result = subprocess.run(
-        [sys.executable, shift_script, args.work_dir, "insert", str(at), "1"],
+        [sys.executable, shift_script, args.work_dir, "insert", str(at), "1", "--sheet", sheet_name],
         capture_output=True, text=True,
     )
     if result.returncode != 0:
-        print(f"ERROR: shift_rows failed:\n{result.stderr}")
+        print(f"ERROR: shift_rows failed:\n{result.stdout}{result.stderr}")
         sys.exit(1)
     print(result.stdout)
 
     # Step 2: Resolve worksheet path and get reference styles
-    ws_path = find_ws_path(args.work_dir, args.sheet)
-    ws_tree = ET.parse(ws_path)
+    ws_tree = parse(ws_path)
 
     ref_styles = {}
     if args.copy_style_from is not None:
@@ -191,7 +128,7 @@ def main() -> None:
         print(f"  Added shared string: \"{text}\" → index {text_indices[col]}")
 
     # Step 4: Re-parse worksheet and build new row
-    ws_tree = ET.parse(ws_path)
+    ws_tree = parse(ws_path)
     root = ws_tree.getroot()
     sheet_data = root.find(_tag("sheetData"))
 

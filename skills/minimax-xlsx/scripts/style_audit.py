@@ -26,6 +26,8 @@ import sys
 import os
 import zipfile
 import xml.etree.ElementTree as ET
+
+from _ooxml import resolve_target
 import json
 import re
 import tempfile
@@ -418,10 +420,8 @@ def _load_from_xlsx(xlsx_path: str) -> tuple[bytes, list[tuple[str, bytes]]]:
         for rel in rels:
             rid = rel.get("Id", "")
             target = rel.get("Target", "")
-            if "worksheets" in target:
-                if not target.startswith("xl/"):
-                    target = "xl/" + target
-                rid_to_path[rid] = target
+            if rel.get("Type", "").endswith("/worksheet"):
+                rid_to_path[rid] = resolve_target(target)
 
         sheet_xmls = []
         for rid, name in rid_to_name.items():
@@ -455,19 +455,14 @@ def _load_from_dir(unpacked_dir: str) -> tuple[bytes, list[tuple[str, bytes]]]:
     for rel in rels:
         rid = rel.get("Id", "")
         target = rel.get("Target", "")
-        if "worksheets" in target:
-            rid_to_path[rid] = target
+        if rel.get("Type", "").endswith("/worksheet"):
+            rid_to_path[rid] = resolve_target(target)
 
     sheet_xmls = []
-    ws_dir = os.path.join(unpacked_dir, "xl", "worksheets")
     for rid, name in rid_to_name.items():
         rel_path = rid_to_path.get(rid, "")
-        # rel_path may be "worksheets/sheet1.xml" or absolute path
-        if rel_path.startswith("worksheets/"):
-            full = os.path.join(unpacked_dir, "xl", rel_path)
-        else:
-            full = os.path.join(unpacked_dir, "xl", "worksheets", os.path.basename(rel_path))
-        if os.path.exists(full):
+        full = os.path.join(unpacked_dir, *rel_path.split("/"))
+        if rel_path and os.path.isfile(full):
             with open(full, "rb") as f:
                 sheet_xmls.append((name, f.read()))
 

@@ -33,6 +33,8 @@ import xml.etree.ElementTree as ET
 import re
 import json
 
+from _ooxml import resolve_target
+
 # OOXML SpreadsheetML namespace
 NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 NSP = f"{{{NS}}}"
@@ -82,7 +84,7 @@ def get_defined_names(z: zipfile.ZipFile) -> set[str]:
     return names
 
 
-def get_sheet_files(z: zipfile.ZipFile) -> dict[str, str]:
+def get_sheet_files(z: zipfile.ZipFile) -> dict[str, str | None]:
     """Return dict of {r:id -> xl/worksheets/sheetN.xml} from workbook.xml.rels."""
     rels_xml = z.read("xl/_rels/workbook.xml.rels")
     rels = ET.fromstring(rels_xml)
@@ -90,11 +92,10 @@ def get_sheet_files(z: zipfile.ZipFile) -> dict[str, str]:
     for rel in rels:
         rid = rel.get("Id", "")
         target = rel.get("Target", "")
-        if "worksheets" in target:
-            # Target may be relative: "worksheets/sheet1.xml" -> "xl/worksheets/sheet1.xml"
-            if not target.startswith("xl/"):
-                target = "xl/" + target
-            mapping[rid] = target
+        if rel.get("Type", "").endswith("/worksheet"):
+            mapping[rid] = resolve_target(target)
+        elif rel.get("Type", "").endswith("sheet"):
+            mapping[rid] = None  # chart / dialog sheet: no cells to check
     return mapping
 
 
@@ -109,12 +110,13 @@ def extract_sheet_refs(formula: str) -> list[str]:
     Returns a list of sheet name strings (may contain duplicates if the same
     sheet is referenced multiple times in one formula).
     """
+    formula = re.sub(r'"[^"]*"', '""', formula)
     refs = []
     # Quoted sheet names: 'Sheet Name'!
     for m in re.finditer(r"'([^']+)'!", formula):
         refs.append(m.group(1))
     # Unquoted sheet names: SheetName! (not preceded by a single quote)
-    for m in re.finditer(r"(?<!')([A-Za-z_\u4e00-\u9fff][A-Za-z0-9_.·\u4e00-\u9fff]*)!", formula):
+    for m in re.finditer(r"(?<!['\w.\]])([^\W\d][\w.·]*)!", formula):
         refs.append(m.group(1))
     return refs
 
@@ -131,12 +133,13 @@ def extract_name_refs(formula: str) -> list[str]:
 
     This is approximate. False positives are possible; false negatives are rare.
     """
+    formula = re.sub(r'"[^"]*"', '""', formula)
     names = []
     # Remove quoted sheet references first to avoid false matches
     formula_clean = re.sub(r"'[^']*'![A-Z$0-9:]+", "", formula)
-    formula_clean = re.sub(r"[A-Za-z_][A-Za-z0-9_.]*![A-Z$0-9:]+", "", formula_clean)
+    formula_clean = re.sub(r"[^\W\d][\w.·]*![A-Z$0-9:]+", "", formula_clean)
     # Find identifiers not followed by "(" (not function calls)
-    for m in re.finditer(r"\b([A-Za-z_][A-Za-z0-9_]{2,})\b(?!\s*\()", formula_clean):
+    for m in re.finditer(r"\b([^\W\d]\w{2,})\b(?!\s*\()", formula_clean):
         candidate = m.group(1)
         # Exclude Excel cell references like A1, B10, AA100
         if re.fullmatch(r"[A-Z]{1,3}[0-9]+", candidate):
@@ -183,13 +186,29 @@ def check(xlsx_path: str, sheet_filter: str | None = None) -> dict:
         valid_sheet_names = set(sheet_names.values())
         defined_names = get_defined_names(z)
 
+        if sheet_filter and sheet_filter not in valid_sheet_names:
+            results["errors"].append(
+                {"type": "unreadable_sheet", "sheet": sheet_filter, "message": "no such sheet"}
+            )
+            results["error_count"] += 1
+
         for rid, sheet_name in sheet_names.items():
             # Apply sheet filter if requested
             if sheet_filter and sheet_name != sheet_filter:
                 continue
 
             ws_file = sheet_files.get(rid)
+            if rid in sheet_files and ws_file is None:
+                continue  # chart / dialog sheet
             if not ws_file or ws_file not in z.namelist():
+                results["errors"].append(
+                    {
+                        "type": "unreadable_sheet",
+                        "sheet": sheet_name,
+                        "message": f"worksheet part not found: {ws_file}",
+                    }
+                )
+                results["error_count"] += 1
                 continue
 
             results["sheets_checked"].append(sheet_name)
@@ -259,6 +278,19 @@ def check(xlsx_path: str, sheet_filter: str | None = None) -> dict:
 
                 if formula:
                     results["formula_count"] += 1
+
+                    # A formula that contains #REF! is broken even without a saved result
+                    if cell_type != "e" and "#REF!" in re.sub(r'"[^"]*"', "", formula):
+                        results["errors"].append(
+                            {
+                                "type": "error_value",
+                                "error": "#REF!",
+                                "sheet": sheet_name,
+                                "cell": cell_ref,
+                                "formula": formula,
+                            }
+                        )
+                        results["error_count"] += 1
 
                     # Check 2: cross-sheet references
                     for ref_sheet in extract_sheet_refs(formula):
@@ -396,6 +428,8 @@ def main() -> None:
                 print(f"         Defined names: {e.get('defined_names', [])}")
             elif e["type"] == "malformed_error_cell":
                 print(f"  [FAIL] [{e['sheet']}!{e['cell']}] malformed error cell: {e['detail']}")
+            elif e["type"] == "unreadable_sheet":
+                print(f"  [FAIL] [{e['sheet']}] was NOT checked: {e['message']}")
             elif e["type"] == "file_error":
                 print(f"  [FAIL] File error: {e['message']}")
         print()
