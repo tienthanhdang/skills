@@ -93,6 +93,20 @@
       "skills": [
         "./skills/huashu-excel"
       ]
+    },
+    {
+      "name": "agent-skills",
+      "description": "Software development lifecycle skills by Addy Osmani: requirements, spec, plan, build, test, review and ship",
+      "source": "./plugins/agent-skills"
+    },
+    {
+      "name": "security-audit",
+      "description": "Cloudflare's security audit skill: codebase audits, change reviews and threat models",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/security-audit"
+      ]
     }
   ]
 }

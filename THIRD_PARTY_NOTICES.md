@@ -412,3 +412,10 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 - `skills/huashu-excel`: from https://github.com/alchaincyf/huashu-excel (commit 99356b4), MIT. Unchanged.
 
 Each folder contains the original license.
+
+---
+
+## Software development skills added in this fork
+
+- `plugins/agent-skills`: from https://github.com/addyosmani/agent-skills (commit 702dac3), MIT. Changed: the optional hooks, evals and maintenance scripts are left out.
+- `skills/security-audit`: from https://github.com/cloudflare/security-audit-skill (commit ff8913c), MIT. Unchanged. Its container kit is in the original repository.
