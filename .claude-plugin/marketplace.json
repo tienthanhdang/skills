@@ -1,8 +1,7 @@
 {
-  "name": "anthropic-agent-skills",
+  "name": "tienthanhdang-skills",
   "owner": {
-    "name": "Keith Lazuka",
-    "email": "klazuka@anthropic.com"
+    "name": "tienthanhdang"
   },
   "metadata": {
     "description": "Anthropic example skills",
@@ -40,10 +39,9 @@
         "./skills/web-artifacts-builder",
         "./skills/webapp-testing"
       ]
-    }
-    ,
+    },
     {
-      "name": "claude-api",
+      "name": "llm-api-docs",
       "description": "Claude API and SDK documentation skill for building LLM-powered applications",
       "source": "./",
       "strict": false,
@@ -67,6 +65,33 @@
       "strict": false,
       "skills": [
         "./skills/discernment-nudge"
+      ]
+    },
+    {
+      "name": "officecli",
+      "description": "OfficeCLI skill: create, inspect and edit Word, Excel and PowerPoint files from the command line",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/officecli"
+      ]
+    },
+    {
+      "name": "minimax-xlsx",
+      "description": "MiniMax XLSX skill: create, read, edit and validate Excel workbooks at XML level",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/minimax-xlsx"
+      ]
+    },
+    {
+      "name": "huashu-excel",
+      "description": "Huashu Excel skill (Chinese): clean, reconcile, analyze and report on spreadsheet data",
+      "source": "./",
+      "strict": false,
+      "skills": [
+        "./skills/huashu-excel"
       ]
     }
   ]

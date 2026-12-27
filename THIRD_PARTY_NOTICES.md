@@ -403,3 +403,12 @@ This license becomes null and void if any of the above conditions are not met.
 DISCLAIMER
 
 THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.  
+---
+
+## Excel skills added in this fork
+
+- `skills/officecli`: from https://github.com/iOfficeAI/OfficeCLI (commit 0a437dd), Apache-2.0. Changed: the install section uses a bundled `scripts/setup.sh` with a pinned npm version.
+- `skills/minimax-xlsx`: from https://github.com/MiniMax-AI/skills (commit 02853d8), MIT. Changed: the template's `[Content_Types].xml` is stored as `Content_Types.xml`; `scripts/xlsx_pack.py` and `references/create.md` restore the name.
+- `skills/huashu-excel`: from https://github.com/alchaincyf/huashu-excel (commit 99356b4), MIT. Unchanged.
+
+Each folder contains the original license.
